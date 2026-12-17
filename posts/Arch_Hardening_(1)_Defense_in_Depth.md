@@ -1,18 +1,6 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Arch Linux Hardening Defense-in-Depth</title>
-    <link rel="stylesheet" href="../assets/style.css">
-</head>
-<body>
-<div class="terminal">
+# Arch Linux Security Hardening - Overall Security Concept
 
-    <div class="prompt">$ cat Arch_Hardening_(1)_Defense_in_Depth.txt</div>
-
-    <div class="content">
-Arch Linux Security Hardening – Overall Security Concept
-A layered defense-in-depth strategy
+## A layered defense-in-depth strategy
 
 This document explains the complete security concept behind the Arch Linux hardening
 setup described in Part 2 and Part 3. It focuses on why each component exists and how
@@ -23,21 +11,21 @@ that significantly raises the cost of attacks while remaining usable for daily
 desktop or laptop use.
 
 
-1. Threat model and design goals
+## 1. Threat model and design goals
 
-Primary threat model:
+## Primary threat model:
 - Remote exploitation via browsers, network services, or malicious files
 - Local privilege escalation
 - Persistence after compromise
 - Physical attacks with temporary access (lost laptop, hotel, shared space)
 - Malware and cross-platform threats
 
-Out of scope:
+## Out of scope:
 - Nation-state adversaries with full hardware access
 - Firmware or CPU-level supply-chain attacks
 - Cold-boot and invasive hardware attacks
 
-Design goals:
+## Design goals:
 - Defense in depth instead of single-point security
 - Fail-safe behavior when individual layers break
 - No dependency on TPM or Secure Boot
@@ -45,18 +33,18 @@ Design goals:
 - No security theater
 
 
-2. Boot and early system integrity layer
+## 2. Boot and early system integrity layer
 
-Components:
+## Components:
 - Hardened kernel
 - Hardened kernel boot parameters
 - Optional kernel lockdown
 - Bootloader password protection
 
-Role:
+## Role:
 This layer protects the system before userspace starts.
 
-Contribution:
+## Contribution:
 - Prevents kernel parameter tampering
 - Blocks recovery-mode abuse
 - Ensures the system always boots in a hardened state
@@ -64,19 +52,19 @@ Contribution:
 If this layer fails, all higher-level security controls become irrelevant.
 
 
-3. Kernel attack surface reduction
+## 3. Kernel attack surface reduction
 
-Components:
+## Components:
 - linux-hardened
 - sysctl hardening
 - Disabled unprivileged BPF
 - ptrace restrictions
 - Kernel module blacklisting
 
-Role:
+## Role:
 Reduce reachable kernel attack surface.
 
-Contribution:
+## Contribution:
 - Removes entire exploit classes
 - Makes kernel memory harder to inspect
 - Limits escalation paths after userland compromise
@@ -84,17 +72,17 @@ Contribution:
 This layer increases the difficulty of turning bugs into full system compromise.
 
 
-4. Mandatory Access Control (MAC)
+## 4. Mandatory Access Control (MAC)
 
-Components:
+## Components:
 - AppArmor
 - AppArmor profiles
 - Local profile overrides
 
-Role:
+## Role:
 Restrict what applications are allowed to do, even when compromised.
 
-Contribution:
+## Contribution:
 - Limits filesystem access
 - Restricts capabilities and network usage
 - Prevents lateral movement
@@ -102,19 +90,19 @@ Contribution:
 An exploited application is contained instead of becoming a stepping stone.
 
 
-5. Application sandboxing
+## 5. Application sandboxing
 
-Components:
+## Components:
 - Flatpak
 - Bubblewrap
 - Portals
 - Flatseal permission management
 - Optional Firejail for native apps
 
-Role:
+## Role:
 Second isolation layer above MAC.
 
-Contribution:
+## Contribution:
 - Strong GUI application isolation
 - No SUID dependencies
 - Explicit permission granting
@@ -123,17 +111,17 @@ Contribution:
 This layer assumes AppArmor may fail and compensates for it.
 
 
-6. Memory exploitation resistance
+## 6. Memory exploitation resistance
 
-Components:
+## Components:
 - hardened_malloc
 - Hardened kernel memory features
 - Increased vm.max_map_count
 
-Role:
+## Role:
 Target modern heap exploitation techniques.
 
-Contribution:
+## Contribution:
 - Guard pages and allocator randomization
 - Secure memory zeroing
 - Unreliable and noisy exploitation
@@ -141,16 +129,16 @@ Contribution:
 Bugs may exist, but exploitation becomes significantly harder.
 
 
-7. Network exposure control
+## 7. Network exposure control
 
-Components:
+## Components:
 - nftables (default drop policy)
 - hBlock
 
-Role:
+## Role:
 Control inbound and outbound communication.
 
-Contribution:
+## Contribution:
 - Blocks unsolicited inbound traffic
 - Prevents DNS spoofing and surveillance
 - Blocks malicious domains system-wide
@@ -158,17 +146,17 @@ Contribution:
 This layer shrinks the external attack surface.
 
 
-8. Peripheral and physical attack mitigation
+## 8. Peripheral and physical attack mitigation
 
-Components:
+## Components:
 - USBGuard
 - Bootloader password
 - Optional BIOS/UEFI hardening
 
-Role:
+## Role:
 Protect against physical attacks and malicious peripherals.
 
-Contribution:
+## Contribution:
 - Blocks BadUSB and HID attacks
 - Prevents boot-time tampering
 - Limits damage from brief physical access
@@ -176,16 +164,16 @@ Contribution:
 Physical access no longer equals instant compromise.
 
 
-9. Detection and visibility
+## 9. Detection and visibility
 
-Components:
+## Components:
 - AIDE
 - Lynis
 
-Role:
+## Role:
 Make attacks visible and auditable.
 
-Contribution:
+## Contribution:
 - Logs privilege escalation and config changes
 - Detects unauthorized file modifications
 - Enables forensic analysis
@@ -193,17 +181,17 @@ Contribution:
 Silent failures are turned into observable events.
 
 
-10. Malware and hygiene
+## 10. Malware and hygiene
 
-Components:
+## Components:
 - ClamAV
 - Regular updates
 - User awareness
 
-Role:
+## Role:
 Handle accidental and indirect threats.
 
-Contribution:
+## Contribution:
 - Detects known malware
 - Reduces cross-platform infection risk
 - Improves system hygiene
@@ -211,17 +199,17 @@ Contribution:
 Not all threats are targeted attacks.
 
 
-11. Safe privilege management
+## 11. Safe privilege management
 
-Components:
+## Components:
 - doas
 - Minimal privilege elevation
 - Verified sudo removal
 
-Role:
+## Role:
 Protect the boundary between user and administrator.
 
-Contribution:
+## Contribution:
 - Smaller attack surface than sudo
 - Explicit, auditable privilege usage
 - Reduced misconfiguration risk
@@ -229,23 +217,23 @@ Contribution:
 Privilege escalation paths are tightly controlled.
 
 
-12. Layer interaction and failure handling
+## 12. Layer interaction and failure handling
 
 No single layer is trusted completely.
 
-If a browser is exploited:
+## If a browser is exploited:
 - Flatpak isolates it
 - AppArmor restricts behavior
 - hardened_malloc breaks exploitation
 - Firewall limits exfiltration
 - auditd logs activity
 
-If local access is gained:
+## If local access is gained:
 - doas limits escalation
 - Kernel hardening blocks paths
 - AIDE detects persistence
 
-If physical access occurs:
+## If physical access occurs:
 - USBGuard blocks devices
 - Bootloader password blocks tampering
 - Kernel lockdown limits introspection
@@ -257,7 +245,7 @@ Conclusion
 
 This security concept is not about paranoia. It is about engineering.
 
-The goals are:
+## The goals are:
 - Reduced attack surface
 - Containment of inevitable bugs
 - High attacker cost
@@ -266,13 +254,4 @@ The goals are:
 
 Defense in depth does not mean unbreakable.
 It means compromise is unlikely, noisy, and expensive.
-Arch Linux Security Hardening – Overall Security Concept
-    </div>
-
-  <span class="prompt">$</span> 
-  <a href="../blog.html" class="prompt">cd /home/user/blog</a>
-  <span class="cursor"></span>
-</div>
-</body>
-</html>
-
+## Arch Linux Security Hardening - Overall Security Concept

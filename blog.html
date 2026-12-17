@@ -2,27 +2,33 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Blog</title>
-    <link rel="stylesheet" href="assets/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>blog - rhjddjdbc terminal</title>
+    <link rel="stylesheet" href="assets/style.css?v=11">
 </head>
-<body>
-<div class="terminal">
+<body class="plain" data-cwd="blog">
+
+<div id="bar">
+  <span class="bar-logo">HYPER<span>//</span>TERM</span>
+  <div id="bar-panes"><span class="bar-pane active">blog:~</span></div>
+  <div class="bar-right">
+    <span id="bar-clock">--:--:--</span>
+  </div>
+</div>
+
+<div class="terminal" id="terminal">
 
     <div class="prompt">$ ls posts</div>
 
-    <div class="content">
-<a href="posts/eba_ELF_Binaries_Analyzer.html">eba_ELF_Binaries_Analyzer.txt</a>
-<a href="posts/eba_ELF_Binaries_Analyzer_2.html">eba_ELF_Binaries_Analyzer_2.txt</a>
-<a href="posts/Arch_Hardening_(1)_Defense_in_Depth.html">Arch_Hardening_(1)_Defense_in_Depth.txt</a>
-<a href="posts/Arch_Hardening_(2)_Defense_in_Depth.html">Arch_Hardening_(2)_Defense_in_Depth.txt</a>
-<a href="posts/Arch_Hardening_(3)_Defense_in_Depth.html">Arch_Hardening_(3)_Defense_in_Depth.txt</a>
-<a href="posts/OTP_Math.html">OTP_Math.txt</a>
-<a href="posts/the-assembled-loci-a-systems-story.html">the-assembled-loci-a-systems-story.txt</a>
-    </div>
+    <div id="post-list" class="content">loading posts ...</div>
 
-  <span class="prompt">$</span> 
-  <a href="index.html" class="prompt">cd /home/user</a>
-  <span class="cursor"></span>
 </div>
+
+<div id="status">
+  <span>type "help" in the <a href="index.html">terminal</a> for window management | cd .. = back</span>
+  <span>mode: <span id="bar-mode" class="accent">insert</span> | vim: <span id="bar-vim" class="accent">off</span> | theme: <span id="bar-theme" class="accent">dracula</span></span>
+</div>
+
+<script src="assets/terminal.js?v=15"></script>
 </body>
 </html>

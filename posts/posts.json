@@ -1,0 +1,30 @@
+[
+  {
+    "file": "Arch_Hardening_(1)_Defense_in_Depth.md",
+    "title": "Arch Linux Security Hardening - Overall Security Concept"
+  },
+  {
+    "file": "Arch_Hardening_(2)_Defense_in_Depth.md",
+    "title": "Arch Linux Hardening Guide - Part 2"
+  },
+  {
+    "file": "Arch_Hardening_(3)_Defense_in_Depth.md",
+    "title": "Arch Linux Hardening Guide - Part 3"
+  },
+  {
+    "file": "eba_ELF_Binaries_Analyzer.md",
+    "title": "eba - ELF Binaries Analyzer"
+  },
+  {
+    "file": "eba_ELF_Binaries_Analyzer_2.md",
+    "title": "eba - ELF Binaries Analyzer"
+  },
+  {
+    "file": "OTP_Math.md",
+    "title": "The One-Time Pad (OTP): Theory, Practice, and Why We Don't Use It"
+  },
+  {
+    "file": "the-assembled-loci-a-systems-story.md",
+    "title": "the-assembled-loci-a-systems-story"
+  }
+]

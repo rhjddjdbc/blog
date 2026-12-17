@@ -1,17 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>ELF Binaries Analyzer</title>
-    <link rel="stylesheet" href="../assets/style.css">
-</head>
-<body>
-<div class="terminal">
+# eba - ELF Binaries Analyzer
 
-    <div class="prompt">$ cat eba_ELF_Binaries_Analyzer.txt</div>
-
-    <div class="content">
-eba — ELF Binaries Analyzer
 A practical toolkit for static ELF analysis on Linux
 
 Motivation
@@ -24,7 +12,7 @@ However, many developers and security analysts immediately reach for heavy tools
 - IDA Pro
 - radare2
 
-These tools are powerful—but often overkill when you just need quick answers:
+These tools are powerful-but often overkill when you just need quick answers:
 
 - What libraries are loaded?
 - Are there unusual sections?
@@ -34,33 +22,33 @@ These tools are powerful—but often overkill when you just need quick answers:
 
 eba was developed to meet exactly this need.
 
-A lightweight, scriptable toolkit
+## A lightweight, scriptable toolkit
 that provides quick static insights into ELF binaries
-— without executing the binary.
+- without executing the binary.
 
-Design Philosophy
+## Design Philosophy
 eba follows three simple principles:
 
-1. Static first
+## 1. Static first
    No code is executed. All information comes from pure file analysis.
    ->  Safe for malware samples
 
-2. Unix-style Toolchain
-   Instead of a monolithic program, eba consists of:
+## 2. Unix-style Toolchain
+## Instead of a monolithic program, eba consists of:
    - a main shell script
    - several small C helper programs
    Each tool does one thing well.
 
-3. Transparency over Magic
+## 3. Transparency over Magic
    No "AI magic," no heuristics without explanation.
-   Everything is based on:
+## Everything is based on:
    - ELF headers
    - Sections
    - Program Headers
    - known metrics (Entropy, DT_NEEDED, Symbols)
 
-Features in Detail
-ELF Header Summary
+## Features in Detail
+## ELF Header Summary
 The ELF header is the entry point for any analysis.
 
 eba shows, among other things:
@@ -72,9 +60,9 @@ eba shows, among other things:
 -> Immediate assessment:
 Static binary? PIE? Shared object?
 
-Section Listing
+## Section Listing
 
-The tool `sections` lists all ELF sections with:
+## The tool `sections` lists all ELF sections with:
 - Name
 - Type
 - Virtual Address
@@ -86,10 +74,10 @@ Why is this important?
 - Very large .rodata -> Embedded data
 - Missing .symtab -> Stripping / Hardening
 
-Strings Extraction
+## Strings Extraction
 eba extracts the first 10 printable strings.
 
-This may sound trivial-but it’s extremely effective:
+## This may sound trivial-but it's extremely effective:
 - URLs
 - IP addresses
 - Debug artifacts
@@ -103,7 +91,7 @@ Additionally, eba marks potentially dangerous strings, e.g.:
 
 -> Especially helpful in malware triage.
 
-Entropy Analysis (global & per section)
+## Entropy Analysis (global & per section)
 
 Entropy is one of the most important metrics in binary analysis.
 
@@ -111,17 +99,17 @@ eba calculates:
 - Overall entropy of the file
 - Shannon entropy per section
 
-Interpretation:
+## Interpretation:
 
 | Entropy  | Meaning                             |
 |----------|-------------------------------------|
 | ~0.0     | Empty / BSS                         |
-| 3–5      | Data / Text                         |
+| 3-5      | Data / Text                         |
 | >7.5     | Compressed / Encrypted              |
 
 -> Very high entropy in .text or .data is a strong warning signal.
 
-Symbol Table Inspection
+## Symbol Table Inspection
 eba shows the first 40 symbols from the symbol table.
 Even in stripped binaries, often the following are visible:
 - .dynsym
@@ -132,10 +120,10 @@ Even in stripped binaries, often the following are visible:
 - Own export APIs
 - Debug leaks
 
-DT_NEEDED — Shared Library Dependencies
+DT_NEEDED - Shared Library Dependencies
 The tool `list_dtneeded` parses the PT_DYNAMIC segment and extracts all DT_NEEDED entries.
 
-Examples:
+## Examples:
 - libc.so.6
 - libcrypto.so
 - libcurl.so
@@ -145,7 +133,7 @@ Why is this relevant?
 - Static vs dynamic
 - Malware often uses minimal or unusual imports
 
-Disassembly (Capstone)
+## Disassembly (Capstone)
 Using Capstone, eba disassembles the first 20 instructions.
 
 The goal is not a full analysis, but to:
@@ -155,16 +143,16 @@ The goal is not a full analysis, but to:
 
 -> Ideal before switching to Ghidra.
 
-SHA256 Hashing
-Integrity and comparison:
+## SHA256 Hashing
+## Integrity and comparison:
 - Cluster malware samples
 - Compare builds
 - Check reproducibility
 eba uses OpenSSL for clean SHA256 calculation.
-        
-Interactive Section Viewer
 
-After analysis, eba starts an interactive hex viewer:
+## Interactive Section Viewer
+
+## After analysis, eba starts an interactive hex viewer:
 - Select by section name
 - Colored hexdump
 - Scrollbar via `less`
@@ -174,8 +162,8 @@ After analysis, eba starts an interactive hex viewer:
 - Encrypted blobs
 - Quick byte inspection
 
-Installation & Dependencies
-Required Tools:
+## Installation & Dependencies
+## Required Tools:
 - bash
 - binutils (readelf, strings)
 - hexdump, dd
@@ -185,74 +173,64 @@ Required Tools:
 - libcapstone
 - libcrypto (OpenSSL)
 
-Debian / Ubuntu:
+## Debian / Ubuntu:
 sudo apt install build-essential binutils python3 libcapstone-dev libssl-dev less
 
-Arch Linux:
+## Arch Linux:
 sudo pacman -S base-devel binutils python less openssl capstone
 
-Build:
+## Build:
 make
 All C tools are built in `bin/`.
 
-Usage:
+## Usage:
 chmod +x analyze.sh
 ./analyze.sh -f /path/to/binary
 
-Process:
+## Process:
 - Automatic analysis
 - Output of all metrics
 - Switch to interactive mode
 - Select section or press `q` to quit
 
-Project Structure:
+## Project Structure:
 .
-├── analyze.sh
-├── bin/
-│   ├── disasm
-│   ├── entropy_sections
-│   ├── hash_sha256
-│   ├── list_dtneeded
-│   └── sections
-├── *.c
-└── Makefile
+--- analyze.sh
+--- bin/
+-   --- disasm
+-   --- entropy_sections
+-   --- hash_sha256
+-   --- list_dtneeded
+-   --- sections
+--- *.c
+--- Makefile
 
-Typical Use Cases:
+## Typical Use Cases:
 - Malware triage
 - Entropy spikes
 - Minimal imports
 - Encrypted sections
 
-Reverse Engineering:
+## Reverse Engineering:
 - Quick preliminary analysis
 - Find symbol leaks
 - Recognize toolchains
 
-Security Audits:
+## Security Audits:
 - Hardening checks
 - Dependency audit
 - Stripped vs unstripped binaries
 
-DevOps / CI:
+## DevOps / CI:
 - Binary fingerprinting
 - Regression checks
 - Supply chain audits
 
 Why not a large framework?
 eba is deliberately not:
- A Ghidra replacement
- A debugger
- An emulator
+## A Ghidra replacement
+## A debugger
+## An emulator
 
 It is a scout tool.
 First, get an overview, then dig deeper.
-
-    </div>
-
-  <span class="prompt">$</span> 
-  <a href="../blog.html" class="prompt">cd /home/user/blog</a>
-  <span class="cursor"></span>
-</div>
-</body>
-</html>
-

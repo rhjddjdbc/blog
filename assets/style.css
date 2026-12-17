@@ -1,37 +1,268 @@
 /* === GLOBAL === */
+:root {
+    --accent: #bd93f9;
+    --glow: rgba(189, 147, 249, 0.55);
+    --bg: rgba(40, 42, 54, 0.9);
+    --fg: #f8f8f2;
+    --cyan: #8be9fd;
+    --green: #50fa7b;
+    --pink: #ff79c6;
+    --orange: #ffb86c;
+    --red: #ff5555;
+    --yellow: #f1fa8c;
+    --comment: #6272a4;
+    --border: rgba(98, 114, 164, 0.45);
+}
+
+* {
+    box-sizing: border-box;
+}
+
 body {
     margin: 0;
     height: 100vh;
     background: url('../assets/1.png') no-repeat center center fixed;
     background-size: cover;
-    font-family: 'Courier New', monospace;
-    color: #00ff00;
+    font-family: 'JetBrains Mono', 'Cascadia Code', 'Cascadia Mono', 'Fira Code', Consolas, 'DejaVu Sans Mono', 'Courier New', monospace;
+    color: var(--accent);
+    overflow: hidden;
+}
+
+/* blog / post pages: single centered terminal */
+body.plain {
     display: flex;
     justify-content: center;
     align-items: center;
+    padding: 38px 10px 36px;
 }
 
-/* === TERMINAL === */
-.terminal {
-    background: rgba(0, 0, 0, 0.7); 
-    width: calc(100vw - 1cm);
-    height: calc(100vh - 1cm);
-    padding: 20px;
-    border-radius: 10px;
-    box-sizing: border-box;
+/* === CRT SCANLINES (subtle) === */
+body::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.22) 0px,
+        rgba(0, 0, 0, 0.22) 1px,
+        transparent 1px,
+        transparent 3px
+    );
+    opacity: 0.5;
+    z-index: 9999;
+}
+
+::selection {
+    background: var(--accent);
+    color: #000;
+}
+
+/* === TOP BAR (hyprland style) === */
+#bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 12px;
+    background: rgba(40, 42, 54, 0.92);
+    border-bottom: 1px solid var(--accent);
+    z-index: 100;
+    font-size: 13px;
+}
+
+.bar-logo {
+    color: var(--fg);
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-shadow: 0 0 8px var(--glow);
+}
+
+.bar-logo span {
+    color: var(--accent);
+}
+
+#bar-panes {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+    overflow: hidden;
+}
+
+.bar-pane {
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    color: var(--comment);
+    white-space: nowrap;
+    user-select: none;
+}
+
+.bar-pane:hover {
+    color: var(--fg);
+    border-color: var(--fg);
+}
+
+.bar-pane.active {
+    color: var(--accent);
+    border-color: var(--accent);
+    text-shadow: 0 0 6px var(--glow);
+}
+
+.bar-right {
+    display: flex;
+    gap: 14px;
+    color: var(--comment);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#bar-clock {
+    color: var(--accent);
+    text-shadow: 0 0 6px var(--glow);
+}
+
+/* === BOTTOM STATUS BAR === */
+#status {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 12px;
+    background: rgba(40, 42, 54, 0.92);
+    border-top: 1px solid var(--accent);
+    z-index: 100;
+    font-size: 12px;
+    color: var(--comment);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+/* left hint may truncate, right info (mode/vim/theme) always visible */
+#status > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 1;
+}
+
+#status > span:last-child {
+    flex-shrink: 0;
+}
+
+.accent {
+    color: var(--accent);
+    text-shadow: 0 0 5px var(--glow);
+}
+
+/* === WM / PANES === */
+#wm {
+    position: fixed;
+    top: 38px;
+    left: 10px;
+    right: 10px;
+    bottom: 36px;
+}
+
+.pane {
+    position: absolute;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
     overflow-y: auto;
-    color: #00ff00;
+    overflow-x: hidden;
+    padding: 14px;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.6);
+}
+
+.pane.focused {
+    border-color: var(--accent);
+    box-shadow: 0 0 14px var(--glow), inset 0 0 50px rgba(0, 0, 0, 0.5);
+}
+
+.pane.fullscreen {
+    position: fixed !important;
+    top: 38px !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 36px !important;
+    width: auto !important;
+    height: auto !important;
+    z-index: 60;
+}
+
+.terminal.fullscreen {
+    position: fixed;
+    top: 38px;
+    left: 10px;
+    right: 10px;
+    bottom: 36px;
+    width: auto;
+    height: auto;
+    z-index: 60;
+}
+
+.pane::-webkit-scrollbar {
+    width: 10px;
+}
+
+.pane::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.pane::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+    border-radius: 5px;
+}
+
+/* === TERMINAL (blog / post pages) === */
+.terminal {
+    background: var(--bg);
+    width: 100%;
+    height: 100%;
+    padding: 20px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    overflow-y: auto;
+    color: var(--accent);
+    box-shadow: 0 0 14px var(--glow), inset 0 0 50px rgba(0, 0, 0, 0.5);
+}
+
+.terminal::-webkit-scrollbar {
+    width: 10px;
+}
+
+.terminal::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.terminal::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+    border-radius: 5px;
 }
 
 /* === PROMPT === */
 .prompt {
     margin-bottom: 10px;
+    text-shadow: 0 0 6px var(--glow);
 }
 
 .prompt a {
-    color: #00ff00;
+    color: var(--accent);
     text-decoration: none;
-    background: transparent; 
+    background: transparent;
 }
 
 .prompt a:hover {
@@ -42,19 +273,117 @@ body {
 /* === CONTENT === */
 .content {
     margin-left: 40px;
-    color: #ffffff;
+    color: var(--fg);
     white-space: pre-wrap;
     line-height: 1.6;
+    text-shadow: 0 0 4px rgba(255, 255, 255, 0.15);
 }
 
-
 a {
-    color: #00ff00;
+    color: var(--accent);
     text-decoration: none;
+    text-shadow: 0 0 6px var(--glow);
 }
 
 a:hover {
-    text-decoration: underline;
+    text-decoration: none;
+    background: var(--accent);
+    color: #000;
+    text-shadow: none;
+}
+
+/* === BOOT ANIMATION === */
+#boot .section.boot-pending {
+    display: none;
+}
+
+#boot .section .content {
+    transition: opacity 0.25s ease;
+}
+
+#boot .section.boot-typing .content {
+    opacity: 0;
+}
+
+/* === INPUT LINE (per pane) === */
+.input-line {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.input-line.ready {
+    opacity: 1;
+}
+
+.cmd {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    letter-spacing: inherit;
+    color: transparent;
+    caret-color: transparent;
+    cursor: default;
+}
+
+.mirror {
+    white-space: pre;
+}
+
+/* shell syntax highlighting */
+.hl-cmd {
+    color: var(--fg);
+    font-weight: 700;
+    text-shadow: 0 0 6px var(--glow);
+}
+
+.hl-flag {
+    color: var(--cyan);
+}
+
+.hl-str {
+    color: var(--yellow);
+}
+
+.hl-path {
+    color: var(--green);
+}
+
+.hl-arg {
+    color: var(--fg);
+    opacity: 0.85;
+}
+
+/* prompt colors */
+.user {
+    color: var(--pink);
+}
+
+.path {
+    color: var(--cyan);
+}
+
+/* dim hollow cursor when the input loses focus */
+.input-line.unfocused .cursor {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* vim normal mode: steady outline cursor */
+.input-line.normal-mode .cursor {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--accent);
+    animation: none;
 }
 
 /* === CURSOR === */
@@ -62,12 +391,103 @@ a:hover {
     display: inline-block;
     width: 10px;
     height: 20px;
-    background: #00ff00;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--glow);
     animation: blink 1s step-end infinite;
 }
 
 @keyframes blink {
     50% { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cursor {
+        animation: none;
+    }
+    #boot .section .content {
+        transition: none;
+    }
+}
+
+/* === RICKROLL ANIMATION (sudo) === */
+.content.rick {
+    margin-left: 0;
+    font-size: 0.72em;
+    line-height: 1.12;
+    white-space: pre;
+    overflow: hidden;
+    color: #ffffff;
+    text-shadow: 0 0 5px rgba(255, 255, 255, 0.35);
+}
+
+/* === MARKDOWN (blog posts) === */
+.md h1 {
+    font-size: 1.25em;
+    color: var(--accent);
+    text-shadow: 0 0 8px var(--glow);
+    margin: 0 0 0.8em;
+}
+
+.md h2 {
+    font-size: 1.1em;
+    color: var(--accent);
+    text-shadow: 0 0 6px var(--glow);
+    margin: 1.4em 0 0.4em;
+}
+
+.md h3 {
+    font-size: 1em;
+    color: var(--accent);
+    text-shadow: 0 0 6px var(--glow);
+    margin: 1.2em 0 0.3em;
+}
+
+.md p {
+    white-space: pre-wrap;
+    margin: 0 0 1em;
+}
+
+.md ul {
+    margin: 0 0 1em;
+    padding-left: 1.6em;
+}
+
+.md li {
+    margin: 0.15em 0;
+}
+
+.md pre.code {
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 12px;
+    margin: 0 0 1em;
+    overflow-x: auto;
+    white-space: pre;
+    font-size: 0.9em;
+}
+
+.md code {
+    border: 1px dashed var(--accent);
+    padding: 0 4px;
+}
+
+.md blockquote {
+    border-left: 3px solid var(--accent);
+    margin: 0 0 1em;
+    padding: 0.2em 0 0.2em 12px;
+    color: var(--comment);
+}
+
+.md hr {
+    border: none;
+    border-top: 1px dashed var(--accent);
+    margin: 1.5em 0;
+}
+
+.md strong {
+    color: var(--fg);
+    text-shadow: 0 0 5px var(--glow);
 }
 
 /* === TABLE === */
@@ -78,7 +498,100 @@ table {
 }
 
 td, th {
-    border: 1px solid #00ff00;
+    border: 1px solid var(--accent);
     padding: 10px;
 }
 
+/* === TERMINAL MARKDOWN OUTPUT (cat posts/x.md) === */
+.md-out {
+    white-space: pre-wrap;
+}
+
+.md-out .md-code {
+    color: var(--comment);
+    background: rgba(0, 0, 0, 0.35);
+    padding: 2px 0 2px 10px;
+    margin: 2px 0;
+}
+
+.md-out .md-head {
+    color: var(--accent);
+    font-weight: bold;
+    text-shadow: 0 0 5px var(--glow);
+}
+
+.md-out .md-list {
+    color: var(--fg);
+}
+
+.md-out .md-quote {
+    color: var(--comment);
+    font-style: italic;
+}
+
+.md-out .md-inline-code {
+    color: var(--yellow);
+}
+
+.md-out .md-bold {
+    color: var(--fg);
+    font-weight: bold;
+}
+
+.md-out .md-link {
+    color: var(--cyan);
+    text-decoration: underline;
+}
+
+.md-out .md-url {
+    color: var(--comment);
+}
+
+/* === MATRIX EASTER EGG === */
+.content.matrix {
+    color: var(--green);
+    white-space: pre;
+    text-shadow: 0 0 6px var(--green);
+}
+
+/* === OUTPUT COLORING === */
+.content.t-err {
+    color: var(--red);
+}
+
+.content .t-dim {
+    color: var(--comment);
+}
+
+.content .t-ok {
+    color: var(--cyan);
+}
+
+.content .t-quote {
+    color: var(--comment);
+    font-style: italic;
+}
+
+.t-link {
+    cursor: pointer;
+}
+
+.t-link:hover {
+    text-decoration: underline;
+    text-shadow: 0 0 6px var(--glow);
+}
+
+/* === MOBILE === */
+@media (max-width: 700px) {
+    .terminal {
+        font-size: 12px;
+    }
+
+    #bar, #status {
+        font-size: 10px;
+    }
+
+    #bar-count {
+        display: none;
+    }
+}
