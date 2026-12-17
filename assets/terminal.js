@@ -1504,11 +1504,20 @@
           break;
         }
         /* cd .. above the home dir walks back through the page path:
-           post page (~/blog/posts) -> blog page (~/blog) -> start page (~) */
-        if (pane.cwd.length === 0 && cr.path.length === 0 && cdTarget.indexOf('..') !== -1) {
+           post page (~/blog/posts) -> blog page (~/blog) -> start page (~).
+           cd ~ always jumps to the start page. */
+        var cdIsHome = (cdTarget === '~' || cdTarget === '~/');
+        if (pane.cwd.length === 0 && cr.path.length === 0 &&
+            (cdIsHome || cdTarget.indexOf('..') !== -1)) {
           if (!wm) {
             var segs = pane.pagePath ? pane.pagePath.split('/').filter(Boolean) : [];
-            segs.pop();
+            if (!cdIsHome) {
+              /* one pop per ".." typed (clamped at the start page) */
+              var ups = cdTarget.split('/').filter(function (s) { return s === '..'; }).length;
+              for (var u = 0; u < ups && segs.length; u++) { segs.pop(); }
+            } else {
+              segs = [];
+            }
             var url = segs.length === 0 ? 'index.html'
               : (segs.length === 1 && segs[0] === 'blog' ? 'blog.html' : null);
             if (url) {

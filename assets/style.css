@@ -319,6 +319,28 @@ a:hover {
     opacity: 1;
 }
 
+/* blog / post pages: the article lives in the same scroll container, so the
+   prompt line is pinned to the bottom of the visible terminal -- otherwise it
+   sits at the end of the scroll content (thousands of px down) and the shell
+   cannot be reached or clicked */
+body.plain .terminal {
+    /* no bottom padding: the scrollport must end at the terminal edge,
+       otherwise scrolled text shows in the padding strip below the line */
+    padding-bottom: 0;
+}
+
+body.plain .input-line {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--bg);
+    backdrop-filter: blur(2px);
+    /* bottom padding keeps the article text from touching the line and
+       replaces the terminal's removed bottom padding */
+    padding: 6px 0 20px;
+    border-top: 1px solid var(--border);
+}
+
 .cmd {
     position: absolute;
     top: 0;
@@ -421,6 +443,14 @@ a:hover {
 }
 
 /* === MARKDOWN (blog posts) === */
+/* md.js joins blocks with "\n"; inheriting pre-wrap from .content would turn
+   every block separator into an extra blank line (double spacing).
+   white-space:normal collapses them -- .md p keeps pre-wrap for single
+   newlines inside a paragraph (terminal style). */
+.md {
+    white-space: normal;
+}
+
 .md h1 {
     font-size: 1.25em;
     color: var(--accent);
