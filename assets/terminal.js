@@ -240,7 +240,12 @@
       },
       'projects': { type: 'dir', entries: {} },
       'fun': { type: 'dir', entries: {} },
-      'posts': { type: 'dir', entries: {} }
+      'posts': { type: 'dir', entries: {} },
+      'memes': {
+        type: 'file',  /* opens the in-page meme file manager (TUI) */
+        cat: function (pane) { openMemeFM(pane); },
+        open: function (pane) { openMemeFM(pane); }
+      }
     }
   };
 
@@ -338,6 +343,400 @@
       html.join('\n');
     pane.out.appendChild(d);
     scrollBottom(pane);
+  }
+
+  /* ============ MEME FILE MANAGER (TUI, ranger style) ============ */
+  /* lists rhjddjdbc/meme through the github contents api and previews the
+     files right inside the terminal -- images as real <img>, text as text */
+  var MEME_REPO = 'rhjddjdbc/meme';
+  var MEME_BRANCH = 'main';
+  var MEME_IMAGE_RE = /\.(jpe?g|png|gif|webp|avif|svg|bmp)$/i;
+  var MEME_TEXT_RE = /\.(md|txt|json)$/i;
+  var memeCache = {};
+  var fm = null;   /* the open meme file manager */
+
+  function humanSize(n) {
+    if (typeof n !== 'number' || isNaN(n)) return '';
+    if (n < 1024) return n + 'B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + 'K';
+    return (n / 1048576).toFixed(1) + 'M';
+  }
+
+  function memeUrl(pathSegs, asApi) {
+    var p = pathSegs.length ? '/' + pathSegs.map(encodeURIComponent).join('/') : '';
+    return asApi
+      ? 'https://api.github.com/repos/' + MEME_REPO + '/contents' + p + '?ref=' + MEME_BRANCH
+      : 'https://raw.githubusercontent.com/' + MEME_REPO + '/' + MEME_BRANCH + p;
+  }
+
+  /* the live api is rate limited (60/h) and the repo must stay public --
+     assets/memes.json is a snapshot that ships with the site, so the manager
+     still lists everything on plain github pages without the api */
+  var MEME_SNAPSHOT = 'assets/memes.json';
+  var memeCacheSrc = {};
+  var memeSnap = null;        /* parsed snapshot */
+  var memeSnapState = 0;      /* 0 new | 1 loading | 2 ready | 3 failed */
+  var memeSnapErr = '';
+  var memeSnapWaiters = [];
+
+  function memeSort(a, b) {
+    if ((a.type === 'dir') !== (b.type === 'dir')) return a.type === 'dir' ? -1 : 1;
+    return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1;
+  }
+
+  function memeLoadSnapshot(cb) {
+    if (memeSnapState === 2) { cb(null); return; }
+    if (memeSnapState === 3) { cb(memeSnapErr || 'snapshot not available'); return; }
+    memeSnapWaiters.push(cb);
+    if (memeSnapState === 1) { return; }
+    memeSnapState = 1;
+    var done = function (err) {
+      var waiters = memeSnapWaiters;
+      memeSnapWaiters = [];
+      waiters.forEach(function (w) { w(err); });
+    };
+    if (typeof fetch !== 'function') {
+      memeSnapState = 3;
+      memeSnapErr = 'fetch is not available here';
+      done(memeSnapErr);
+      return;
+    }
+    fetch(MEME_SNAPSHOT)
+      .then(function (r) {
+        if (!r.ok) { throw new Error('assets/memes.json: HTTP ' + r.status); }
+        return r.json();
+      })
+      .then(function (json) {
+        memeSnap = json && json.dirs ? json : null;
+        memeSnapState = memeSnap ? 2 : 3;
+        if (!memeSnap) { memeSnapErr = 'assets/memes.json is not a valid snapshot'; }
+        done(memeSnap ? null : memeSnapErr);
+      })
+      .catch(function (e) {
+        memeSnapState = 3;
+        memeSnapErr = e && e.message ? e.message : String(e);
+        done(memeSnapErr);
+      });
+  }
+
+  /* directory listing from the bundled snapshot (absolute raw urls) */
+  function memeFromSnapshot(pathSegs, cb) {
+    memeLoadSnapshot(function (err) {
+      if (err) { cb(err); return; }
+      var rows = (memeSnap.dirs && memeSnap.dirs[pathSegs.join('/')]) || null;
+      if (!rows) { cb('not in the snapshot'); return; }
+      cb(null, rows.map(function (r) {
+        var full = pathSegs.concat([r[0]]);
+        return {
+          name: r[0],
+          type: r[1] === 'dir' ? 'dir' : 'file',
+          size: r[2] || 0,
+          url: memeUrl(full, false),
+          html: 'https://github.com/' + MEME_REPO + '/blob/' + MEME_BRANCH + '/' + full.join('/')
+        };
+      }).sort(memeSort));
+    });
+  }
+
+  /* live listing first, bundled snapshot as fallback; cb(err, items, source) */
+  function memeFetchDir(pathSegs, cb) {
+    var key = pathSegs.join('/');
+    if (memeCache[key]) { cb(null, memeCache[key], memeCacheSrc[key] || 'cache'); return; }
+    if (typeof fetch !== 'function') {
+      memeFromSnapshot(pathSegs, function (err2, items) { cb(err2 || null, items, 'snapshot'); });
+      return;
+    }
+    fetch(memeUrl(pathSegs, true), { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) {
+        if (!r.ok) {
+          throw new Error(r.status === 403 || r.status === 429
+            ? 'github api limit reached (60/h)'
+            : 'github api: HTTP ' + r.status);
+        }
+        return r.json();
+      })
+      .then(function (list) {
+        var items = (Array.isArray(list) ? list : []).map(function (it) {
+          return {
+            name: it.name,
+            type: it.type,
+            size: it.size,
+            url: it.download_url || memeUrl(pathSegs.concat([it.name]), false),
+            html: it.html_url
+          };
+        }).sort(memeSort);
+        memeCache[key] = items;
+        memeCacheSrc[key] = 'live';
+        cb(null, items, 'live');
+      })
+      .catch(function (err) {
+        var liveErr = err && err.message ? err.message : String(err);
+        memeFromSnapshot(pathSegs, function (err2, items) {
+          if (err2) { cb(liveErr + ' / ' + err2); return; }
+          memeCache[key] = items;
+          memeCacheSrc[key] = 'snapshot';
+          cb(null, items, 'snapshot');
+        });
+      });
+  }
+
+  /* keep the overlay exactly on top of the pane it belongs to */
+  function fmPlace() {
+    if (!fm) return;
+    var r = fm.pane.el.getBoundingClientRect();
+    var s = fm.el.style;
+    s.left = r.left + 'px';
+    s.top = r.top + 'px';
+    s.width = r.width + 'px';
+    s.height = r.height + 'px';
+  }
+
+  function fmBreadcrumb() {
+    return '~/memes' + (fm.path.length ? '/' + fm.path.join('/') : '');
+  }
+
+  function fmSel() {
+    return (fm && fm.items[fm.idx]) || null;
+  }
+
+  function fmRender() {
+    if (!fm) return;
+    var sel = fmSel();
+    fm.titleEl.textContent = fmBreadcrumb();
+    fm.countEl.textContent = fm.loading ? 'loading ...'
+      : (fm.items.length + (fm.items.length === 1 ? ' entry' : ' entries'));
+    if (fm.footEl) {
+      fm.footEl.textContent = 'meme-tree ~ ' + MEME_REPO + ' @ ' + MEME_BRANCH +
+        '  [' + (fm.source || 'live') + ']  --  github.com/' + MEME_REPO;
+    }
+
+    if (fm.loading) {
+      fm.listEl.innerHTML = '<div class="mfm-note">loading ' + escapeHtml(fmBreadcrumb()) + ' ...</div>';
+    } else if (fm.error) {
+      fm.listEl.innerHTML = '<div class="mfm-note err">' + escapeHtml(fm.error) + '</div>' +
+        '<div class="mfm-note">r = retry | m = open the repo on github | q = quit</div>';
+    } else if (!fm.items.length) {
+      fm.listEl.innerHTML = '<div class="mfm-note">empty directory</div>';
+    } else {
+      fm.listEl.innerHTML = fm.items.map(function (it, i) {
+        var dir = it.type === 'dir';
+        return '<div class="mfm-row' + (i === fm.idx ? ' sel' : '') + (dir ? ' dir' : '') +
+          '" data-i="' + i + '">' +
+          '<span class="mfm-name">' + escapeHtml(it.name) + (dir ? '/' : '') + '</span>' +
+          '<span class="mfm-size">' + (dir ? 'DIR' : humanSize(it.size)) + '</span></div>';
+      }).join('');
+      var row = fm.listEl.children[fm.idx];
+      if (row && row.scrollIntoView) { row.scrollIntoView({ block: 'nearest' }); }
+    }
+    fmRenderPreview(sel);
+  }
+
+  function fmRenderPreview(sel) {
+    var box = fm.prevEl;
+    if (!sel) {
+      box.innerHTML = '<div class="mfm-note">nothing selected</div>';
+      return;
+    }
+    var meta = '<b>' + escapeHtml(sel.name) + '</b>  <span>' +
+      (sel.type === 'dir' ? 'directory' : humanSize(sel.size)) + '</span>';
+    if (sel.type === 'dir') {
+      box.innerHTML = '<div class="mfm-imgwrap"><div class="mfm-note">[dir]<br>' +
+        escapeHtml(sel.name) + '<br><br>enter / l = open</div></div>' +
+        '<div class="mfm-meta">' + meta + '</div>';
+      return;
+    }
+    if (MEME_IMAGE_RE.test(sel.name)) {
+      box.innerHTML = '<div class="mfm-imgwrap"><img class="mfm-img" alt="' +
+        escapeHtml(sel.name) + '" src="' + escapeHtml(sel.url) + '"></div>' +
+        '<div class="mfm-meta">' + meta + '  <span>enter = full view | o = new tab</span></div>';
+      var img = box.querySelector('.mfm-img');
+      if (img) {
+        img.addEventListener('error', function () {
+          var w = box.querySelector('.mfm-imgwrap');
+          if (w) { w.innerHTML = '<div class="mfm-note err">could not load the image</div>'; }
+        });
+      }
+      return;
+    }
+    if (MEME_TEXT_RE.test(sel.name) && typeof fetch === 'function') {
+      box.innerHTML = '<div class="mfm-text">loading text ...</div>' +
+        '<div class="mfm-meta">' + meta + '</div>';
+      var want = sel;
+      fetch(want.url).then(function (r) { return r.text(); }).then(function (txt) {
+        if (!fm || fmSel() !== want) return;
+        var tEl = box.querySelector('.mfm-text');
+        if (!tEl) return;
+        tEl.innerHTML = String(txt).replace(/\r\n/g, '\n').split('\n')
+          .slice(0, 200).map(escapeHtml).join('\n');
+      }).catch(function () { /* keep the loading note */ });
+      return;
+    }
+    box.innerHTML = '<div class="mfm-imgwrap"><div class="mfm-note">no inline preview<br>' +
+      'o = open in a new tab</div></div>' +
+      '<div class="mfm-meta">' + meta + '</div>';
+  }
+
+  function fmMove(d) {
+    if (!fm || !fm.items.length) return;
+    fm.idx = Math.max(0, Math.min(fm.items.length - 1, fm.idx + d));
+    fmRender();
+  }
+
+  function fmOpen() {
+    var sel = fmSel();
+    if (!sel) return;
+    if (sel.type === 'dir') {
+      fm.path = fm.path.concat([sel.name]);
+      fm.idx = 0;
+      fmLoad();
+      return;
+    }
+    if (MEME_IMAGE_RE.test(sel.name)) {
+      /* full view: hide the list, let the image use the whole terminal */
+      fm.el.classList.toggle('max');
+      fmRender();
+      return;
+    }
+    if (!MEME_TEXT_RE.test(sel.name)) { fmRaw(); }
+  }
+
+  function fmUp() {
+    if (!fm) return;
+    if (fm.path.length) {
+      fm.path = fm.path.slice(0, -1);
+      fm.idx = 0;
+      fmLoad();
+    } else {
+      fmClose();
+    }
+  }
+
+  function fmRaw() {
+    var sel = fmSel();
+    if (!sel || !fm) return;
+    if (sel.type === 'dir') { fmOpen(); return; }
+    window.open(sel.url, '_blank');
+    print(fm.pane, 'opening ' + sel.name + ' in a new tab ...');
+  }
+
+  function fmLoad() {
+    if (!fm) return;
+    fm.loading = true;
+    fm.error = null;
+    fm.items = [];
+    fmRender();
+    var wantPath = fm.path.slice();
+    memeFetchDir(wantPath, function (err, items, source) {
+      if (!fm || fm.path.join('/') !== wantPath.join('/')) return;  /* stale answer */
+      fm.loading = false;
+      fm.source = source || 'live';
+      if (err) {
+        fm.error = err;
+        fm.items = [];
+      } else {
+        fm.error = null;
+        fm.items = items;
+      }
+      if (fm.idx >= fm.items.length) { fm.idx = Math.max(0, fm.items.length - 1); }
+      fmRender();
+    });
+  }
+
+  function fmReload() {
+    if (!fm) return;
+    delete memeCache[fm.path.join('/')];
+    delete memeCacheSrc[fm.path.join('/')];
+    if (memeSnapState === 3) { memeSnapState = 0; memeSnapErr = ''; }  /* retry the snapshot too */
+    fmLoad();
+  }
+
+  function fmClose() {
+    if (!fm) return;
+    document.removeEventListener('keydown', fmKey, true);
+    window.removeEventListener('resize', fmPlace);
+    if (fm.el.parentNode) { fm.el.parentNode.removeChild(fm.el); }
+    var pane = fm.pane;
+    fm = null;
+    if (pane && pane.input) { pane.input.focus(); }
+    print(pane, 'meme-tree closed.');
+  }
+
+  /* keys while the manager is open (captured before the shell input) */
+  function fmKey(e) {
+    if (!fm || e.ctrlKey || e.altKey || e.metaKey) return;
+    var k = e.key;
+    var handled = true;
+    if (k === 'j' || k === 'ArrowDown') { fmMove(1); }
+    else if (k === 'k' || k === 'ArrowUp') { fmMove(-1); }
+    else if (k === 'g') { fmMove(-1e9); }
+    else if (k === 'G') { fmMove(1e9); }
+    else if (k === 'PageDown') { fmMove(10); }
+    else if (k === 'PageUp') { fmMove(-10); }
+    else if (k === 'l' || k === 'ArrowRight' || k === 'Enter') { fmOpen(); }
+    else if (k === 'h' || k === 'ArrowLeft' || k === 'Backspace') { fmUp(); }
+    else if (k === 'o') { fmRaw(); }
+    else if (k === 'm') { window.open('https://github.com/' + MEME_REPO, '_blank'); }
+    else if (k === 'r') { fmReload(); }
+    else if (k === 'q' || k === 'Escape') { fmClose(); }
+    else { handled = false; }
+    if (handled) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+
+  /* open the file manager: an overlay pinned exactly onto the pane that
+     asked for it (works in the WM and on the single-page shell) */
+  function openMemeFM(pane) {
+    if (fm) { fmRender(); return; }
+    var el = document.createElement('div');
+    el.className = 'mfm';
+    el.innerHTML =
+      '<div class="mfm-head">' +
+        '<span class="mfm-title"></span>' +
+        '<span class="mfm-count"></span>' +
+        '<span class="mfm-keys">j/k move  enter open  h up  o raw  m repo  r reload  q quit</span>' +
+      '</div>' +
+      '<div class="mfm-body">' +
+        '<div class="mfm-list"></div>' +
+        '<div class="mfm-prev"></div>' +
+      '</div>' +
+      '<div class="mfm-foot">meme-tree ~ ' + MEME_REPO + ' @ ' + MEME_BRANCH +
+        ' -- github.com/' + MEME_REPO + '</div>';
+    document.body.appendChild(el);
+    fm = {
+      pane: pane,
+      el: el,
+      path: [],
+      items: [],
+      idx: 0,
+      loading: true,
+      error: null,
+      source: 'live',
+      titleEl: el.querySelector('.mfm-title'),
+      countEl: el.querySelector('.mfm-count'),
+      listEl: el.querySelector('.mfm-list'),
+      prevEl: el.querySelector('.mfm-prev'),
+      footEl: el.querySelector('.mfm-foot')
+    };
+    fm.listEl.addEventListener('click', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('.mfm-row') : null;
+      if (!row || !fm) return;
+      fm.idx = Number(row.getAttribute('data-i')) || 0;
+      fmRender();
+    });
+    fm.listEl.addEventListener('dblclick', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('.mfm-row') : null;
+      if (!row || !fm) return;
+      fm.idx = Number(row.getAttribute('data-i')) || 0;
+      fmRender();
+      fmOpen();
+    });
+    fmPlace();
+    document.addEventListener('keydown', fmKey, true);
+    window.addEventListener('resize', fmPlace);
+    print(pane, 'meme-tree -> ~/memes  (j/k move, enter open, h up, q quit)');
+    fmLoad();
   }
 
   function dirAt(cwd) {
@@ -469,7 +868,9 @@
     '<div class="section"><div class="prompt">$ whoami</div><div class="content">' +
     '<a href="https://github.com/rhjddjdbc" target="_blank">rhjddjdbc</a> ' +
     '<a href="blog.html">blog/</a> ' +
-    '<a href="https://github.com/rhjddjdbc/meme" target="_blank">memes/</a>\n' +
+    /* memes opens the in-page file manager (like typing "memes") */
+    '<span class="t-link accent" data-cmd="memes" role="link" tabindex="0"' +
+    ' title="open the meme file manager">memes/</span>\n' +
     '(Sec)DevOps - Linux - IT Security - Reverse Engineering</div></div>' +
     '<div class="section"><div class="prompt">$ cat about.txt</div><div class="content">' +
     'Passionate about low-level tooling, security, and automation.\n' +
@@ -502,6 +903,25 @@
   }
   setInterval(tick, 1000);
   tick();
+
+  /* top bar shortcut: clicking "memes" opens the in-page file manager in the
+     focused pane (works in the WM and on the single-page shell) */
+  var barMemes = document.getElementById('bar-memes');
+  if (barMemes) {
+    var openBarMemes = function (e) {
+      if (e) { e.preventDefault(); }
+      var pane = panes[focusedId];
+      if (!pane) {
+        var ids = Object.keys(panes);
+        pane = ids.length ? panes[ids[0]] : null;
+      }
+      if (pane) { openMemeFM(pane); }
+    };
+    barMemes.addEventListener('click', openBarMemes);
+    barMemes.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { openBarMemes(e); }
+    });
+  }
 
   /* blog / post pages: no WM, but the full shell runs in the page terminal.
      data-cwd on <body> names the page as a pseudo directory in the prompt */
@@ -936,17 +1356,29 @@
 
   /* clickable output entries (ls: click a dir to cd into it, a file to cat it) */
   function bindClickNav(pane) {
-    pane.out.addEventListener('click', function (ev) {
-      var node = ev.target;
+    function cmdNode(target) {
+      var node = target;
       while (node && node !== pane.out) {
-        if (node.getAttribute && node.getAttribute('data-cmd')) {
-          var sel = window.getSelection && window.getSelection();
-          if (sel && sel.toString().length) return;
-          run(pane, node.getAttribute('data-cmd'));
-          return;
-        }
+        if (node.getAttribute && node.getAttribute('data-cmd')) { return node; }
         node = node.parentNode;
       }
+      return null;
+    }
+    pane.out.addEventListener('click', function (ev) {
+      var node = cmdNode(ev.target);
+      if (!node) return;
+      var sel = window.getSelection && window.getSelection();
+      if (sel && sel.toString().length) return;
+      ev.preventDefault();
+      run(pane, node.getAttribute('data-cmd'));
+    });
+    /* data-cmd items with tabindex are keyboard reachable too */
+    pane.out.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      var node = cmdNode(ev.target);
+      if (!node) return;
+      ev.preventDefault();
+      run(pane, node.getAttribute('data-cmd'));
     });
   }
 
@@ -1338,7 +1770,7 @@
           '  neofetch          system info\n' +
           '  banner | date | echo | history [query] | clear | pwd | uname\n' +
           '  github            open github profile\n' +
-          '  memes             open the meme repo\n' +
+          '  memes             meme file manager (TUI: j/k, enter, h, o, q)\n' +
           '  fortune           random tech wisdom\n' +
           '  cowsay <text>     a cow says it\n' +
           '  matrix            enter the matrix\n' +
@@ -1717,8 +2149,7 @@
         break;
 
       case 'memes':
-        print(pane, 'opening the meme archive ...');
-        window.open('https://github.com/rhjddjdbc/meme', '_blank');
+        openMemeFM(pane);
         break;
 
       case 'github':
